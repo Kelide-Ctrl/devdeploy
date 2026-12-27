@@ -1,86 +1,120 @@
 ﻿# DevDeploy
 
-DevDeploy is a containerised notes API built with Python,
-Flask and Docker as part of my DevOps internship at SkillMe.
+DevDeploy is a containerised notes API developed during my
+remote DevOps internship at SkillMe.
 
-The project follows a four-week development roadmap covering
-containerisation, database integration, continuous integration
-and automated cloud deployment.
-
-## Week 1 — Git and Docker
-
-The first phase focuses on building a lightweight web application,
-managing source code with Git and creating a reproducible
-Docker environment.
-
-## Features
-
-- Flask web application
-- JSON-based notes API
-- Application health endpoint
-- Docker containerisation
-- Dependency management
-- Git version control
-- Container logging
+The project demonstrates containerisation, database integration,
+service orchestration, persistent storage and application
+resilience.
 
 ## Technology Stack
 
 | Technology | Purpose |
 |---|---|
-| Python 3.12 | Container runtime |
-| Flask | Web framework |
+| Python 3.12 | Application runtime |
+| Flask | REST API |
+| PostgreSQL 16 | Relational database |
+| Psycopg 3 | Database connectivity |
 | Docker | Containerisation |
-| Git | Version control |
-| GitHub | Source code hosting |
-| Linux | Container environment |
+| Docker Compose | Multi-container orchestration |
+| Git and GitHub | Version control |
 
-## Project Structure
+## Architecture
 
-- `app.py` — Flask application and API endpoints
-- `requirements.txt` — Python dependencies
-- `Dockerfile` — Docker image instructions
-- `.dockerignore` — Docker build exclusions
-- `.gitignore` — Git exclusions
-- `README.md` — Project documentation
+```mermaid
+flowchart TD
+    A[Client] --> B[Flask API]
+    B --> C[Psycopg]
+    C --> D[(PostgreSQL)]
+    D --> E[Docker Volume]
+```
+
+## Features
+
+- REST API for creating and retrieving notes
+- PostgreSQL persistent storage
+- Docker Compose orchestration
+- Database health checks
+- Automatic database table initialisation
+- Database connection retries
+- Environment-based configuration
+- Input validation
+- Application health monitoring
+
+## Services
+
+### app
+
+The Flask application handles HTTP requests, validates
+incoming data and communicates with PostgreSQL through Psycopg.
+
+The application is accessible at http://localhost:8000.
+
+### db
+
+PostgreSQL stores application records in a named Docker
+volume. The database is accessible internally through the
+service name `db` on port 5432.
 
 ## Prerequisites
 
 - Git
 - Docker Desktop or Docker Engine
+- Docker Compose
 - Available port 8000
 
-## Installation and Execution
+## Getting Started
 
-After cloning the repository, navigate into the project directory.
-
-### Build the Docker image
+### Clone the repository
 
 ```bash
-docker build -t devdeploy .
+git clone https://github.com/Kelide-Ctrl/devdeploy.git
+cd devdeploy
 ```
 
-### Run the container
+### Configure environment variables
 
-```bash
-docker run -d --name devdeploy-app -p 127.0.0.1:8000:8000 devdeploy
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
 ```
 
-### Verify the container
+Linux:
 
 ```bash
-docker ps
+cp .env.example .env
+nano .env
+```
+
+Replace the placeholder password with a strong, unique
+password before starting the database.
+
+The .env file is excluded from version control.
+
+### Build and start the application
+
+```bash
+docker compose up --build -d
+```
+
+### Check running services
+
+```bash
+docker compose ps
 ```
 
 ### View application logs
 
 ```bash
-docker logs devdeploy-app
+docker compose logs app
 ```
 
-### Monitor logs in real time
+### View database logs
 
 ```bash
-docker logs -f devdeploy-app
+docker compose logs db
 ```
 
 ## API Endpoints
@@ -88,68 +122,121 @@ docker logs -f devdeploy-app
 | Method | Endpoint | Description |
 |---|---|---|
 | GET | / | Welcome message |
-| GET | /notes | Retrieve notes |
-| GET | /health | Check application availability |
+| GET | /notes | Retrieve stored notes |
+| POST | /notes | Create a note |
+| GET | /health | Check database connectivity |
 
-### Application URLs
+## API Examples
 
-- http://localhost:8000/
-- http://localhost:8000/notes
-- http://localhost:8000/health
+### Create a note using PowerShell
 
-### Sample Health Response
+```powershell
+Invoke-RestMethod -Uri "http://localhost:8000/notes" -Method POST -ContentType "application/json" -Body '{"title":"Learn Docker Compose"}'
+```
+
+### Retrieve notes
+
+```powershell
+Invoke-RestMethod http://localhost:8000/notes
+```
+
+### Check application health
+
+```powershell
+Invoke-RestMethod http://localhost:8000/health
+```
+
+Expected healthy response:
 
 ```json
 {
+  "database": "connected",
   "status": "ok"
 }
 ```
 
-## Container Management
+## Data Persistence
 
-### Stop the container
+PostgreSQL uses a named Docker volume to preserve records
+when containers are removed and recreated.
 
-```bash
-docker stop devdeploy-app
-```
-
-### Restart the stopped container
+Create a note, then execute:
 
 ```bash
-docker start devdeploy-app
+docker compose down
+docker compose up --build -d
 ```
 
-### Remove the stopped container
+Once both services are ready, retrieve the notes again to
+verify that the original records remain available.
+
+Avoid using docker compose down -v unless permanent
+database deletion is intended.
+
+## Failure and Recovery Testing
+
+Stop the database:
 
 ```bash
-docker rm devdeploy-app
+docker compose stop db
 ```
 
-## Technical Decisions
+The health endpoint returns HTTP 503 when the database
+is unavailable.
 
-- Used a slim Python base image to reduce image size.
-- Separated dependency installation from application code
-  to improve Docker layer caching.
-- Used a .dockerignore file to exclude unnecessary files.
-- Restricted published port access to localhost.
-- Implemented a health endpoint for application monitoring.
+Restore the database:
 
-## Current Limitations
+```bash
+docker compose start db
+```
 
-- Notes are stored in memory.
-- The application uses Flask's development server.
-- Automated testing and deployment are pending.
+The health endpoint returns HTTP 200 once connectivity
+is restored.
+
+## Manual Test Results
+
+| Test | Result |
+|---|---|
+| Database connectivity | Passed |
+| Note creation | Passed |
+| Note retrieval | Passed |
+| Data persistence | Passed |
+| Invalid input rejection | Passed |
+| Database outage detection | Passed |
+| Database recovery | Passed |
+| Connection retry limit | Passed |
+| Internal DNS resolution | Passed |
+
+## Security and Reliability
+
+- Database credentials are excluded from Git.
+- SQL queries use parameterised statements.
+- PostgreSQL is accessed through the internal Docker network.
+- The application port is restricted to localhost.
+- Database readiness is monitored through health checks.
+- Startup connection attempts are retried up to five times.
 
 ## Development Roadmap
 
-- [x] Week 1 — Git and Docker containerisation
-- [ ] Week 2 — Database integration with Docker Compose
-- [ ] Week 3 — Automated testing and GitHub Actions
-- [ ] Week 4 — Cloud deployment and health monitoring
+- [x] Week 1 - Git and Docker containerisation
+- [x] Week 2 - PostgreSQL and Docker Compose
+- [ ] Week 3 - Automated testing and GitHub Actions
+- [ ] Week 4 - Cloud deployment and monitoring
+
+## Current Limitations
+
+- Flask development server is used for local testing.
+- Automated CI/CD is pending.
+- Production deployment is pending.
+
+## Internship
+
+Developed during the SkillMe DevOps internship.
+
+[Verified Proof of Work](https://www.skill-me-intern.in/portfolio.html?student_id=3774)
 
 ## Author
 
 Emmanuel Odewale
 
-DevOps Intern | SkillMe
-
+[GitHub](https://github.com/Kelide-Ctrl)
